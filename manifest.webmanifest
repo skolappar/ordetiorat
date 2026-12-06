@@ -1,0 +1,16 @@
+{
+  "name": "Ordet i örat — viskleken för barn",
+  "short_name": "Ordet i örat",
+  "description": "Kotten viskar en ramsa till sina vänner och den förändras på vägen. Lyssna och peka vilken sak som är ny. För barn 4–7 år.",
+  "lang": "sv",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f3e3c3",
+  "theme_color": "#f3e3c3",
+  "icons": [
+    { "src": "icon-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
