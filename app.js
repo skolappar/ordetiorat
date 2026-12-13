@@ -38,6 +38,7 @@
     return aktx;
   }
   function ton(f, dur, vol, typ, till) {
+    if (window.__tyst) return;
     var a = ac(); if (!a) return;
     var o = a.createOscillator(), g = a.createGain();
     o.type = typ || 'sine';
@@ -50,6 +51,7 @@
     o.start(); o.stop(a.currentTime + dur + 0.02);
   }
   function brus(dur, vol, frekvens) {
+    if (window.__tyst) return;
     var a = ac(); if (!a) return;
     var n = Math.max(1, Math.floor(a.sampleRate * dur));
     var buf = a.createBuffer(1, n, a.sampleRate);
@@ -79,8 +81,35 @@
   var texten = '', textTid = 9;
   function say(t) {
     texten = t; textTid = 0;
+    if (window.__tyst) return false;   /* ljudet av: texten syns ändå */
     if (window.__rost && window.__rost(t)) return true; // röst från Shipholm
     return false;
+  }
+
+  /* ---------------- Skolappars kodsnutt (klassläget) ---------------- */
+  function sk(namn, varde) {
+    try { if (window.skolappar && window.skolappar.event) window.skolappar.event(namn, varde); } catch (e) {}
+  }
+
+  /* ---------------- ljud av och på ---------------- */
+  var ljudknapp = document.getElementById('ljudknapp');
+  window.__tyst = false;
+  function visaLjud() {
+    if (!ljudknapp) return;
+    ljudknapp.classList.toggle('av', !!window.__tyst);
+    ljudknapp.setAttribute('aria-pressed', window.__tyst ? 'true' : 'false');
+    ljudknapp.setAttribute('aria-label', window.__tyst ? 'Sätt på ljudet' : 'Stäng av ljudet');
+  }
+  if (ljudknapp) {
+    ljudknapp.addEventListener('click', function () {
+      window.__tyst = !window.__tyst;
+      if (window.__tyst) {
+        if (window.__rostStopp) window.__rostStopp();
+        sk('sound_off');
+      }
+      visaLjud();
+    });
+    visaLjud();
   }
 
   var T = {
@@ -147,6 +176,8 @@
     L.stjR = Math.max(9, Math.min(W, H) * 0.019);
     L.stjY = Math.max(26, H * 0.048);
     L.stjX = W - 18 - L.stjR;
+    /* ljudknappen (index.html) står under stjärnorna, i högra hörnet */
+    if (ljudknapp) ljudknapp.style.top = Math.round(L.stjY + L.stjR + 10) + 'px';
     L.pillY = L.topBar * 0.52;
   }
 
@@ -355,7 +386,8 @@
   }
 
   /* ---------------- rundor ---------------- */
-  function borjaRunda() {
+  /* forst: en replik som ska höras klart innan Kotten säger ramsan */
+  function borjaRunda(forst) {
     var R = RUNDOR[G.lvl];
     G.kort = R.orig.map(function (id) { return { id: id, flipT: null, till: null, bytt: false }; });
     G.kort[R.byte] = { id: R.orig[R.byte], flipT: null, till: R.ny, bytt: false };
@@ -363,12 +395,21 @@
     G.forsok = 0; G.hint = false; G.viskSteg = 0; G.viskKlar = false; G.saKlar = false;
     G.fas = 'visa'; G.fasT = 0;
     layout();
-    say(R.sa);
+    if (G.lvl > 0) sk('level', G.lvl + 1);
+    if (forst) {
+      say(forst);
+      G.vantaRepl = R.sa;   /* sägs när fasT når 0 */
+      G.fasT = -2.2;
+    } else {
+      G.vantaRepl = null;
+      say(R.sa);
+    }
   }
 
   function starta() {
-    G.fas = 'visa'; G.lvl = 0; G.stj = 0; G.tid = 0;
-    borjaRunda();
+    G.fas = 'visa'; G.lvl = 0; G.stj = 0; G.tid = 0; G.direkt = 0;
+    sk('round_start'); sk('level', 1);
+    borjaRunda(T.borja);
   }
 
   function nastaRunda() {
@@ -376,6 +417,8 @@
     if (G.lvl >= RUNDOR.length) {
       G.fas = 'fest'; G.fasT = 0; G.festT = 0;
       G.stj = RUNDOR.length;
+      /* resultatet: andelen rundor där den nya saken hittades på första trycket */
+      sk('round_done', Math.round(100 * (G.direkt || 0) / RUNDOR.length));
       ljudFest(); say(T.fest);
       for (var i = 0; i < 70; i++) G.partiklar.push(nyPartikel());
       return;
@@ -405,6 +448,7 @@
   function tryckKort(i) {
     if (G.fas !== 'gissa') return;
     if (i === G.nyIdx) {
+      if (G.forsok === 0) G.direkt = (G.direkt || 0) + 1;
       G.fas = 'ratt'; G.fasT = 0; G.stj = Math.max(G.stj, G.lvl + 1);
       ljudRatt(); say(T.ratt);
       G.glad = 1;
@@ -418,6 +462,7 @@
     } else {
       G.forsok++;
       G.skak[i] = 1;
+      sk('hint');
       ljudFel();
       if (G.forsok >= 2) { G.hint = true; say(T.hint); }
       else say(T.fel);
@@ -477,8 +522,9 @@
     }
 
     if (G.fas === 'intro') {
-      if (G.fasT > 0.4 && !G.saKlar) { G.saKlar = true; say(T.borja); }
+      /* inget sägs före första trycket – webbläsaren nekar det; »Kotten viskar …« sägs vid trycket */
     } else if (G.fas === 'visa') {
+      if (G.vantaRepl && G.fasT >= 0) { say(G.vantaRepl); G.vantaRepl = null; }
       if (G.fasT > 3.9) { G.fas = 'viska'; G.fasT = 0; G.viskSteg = -1; }
     } else if (G.fas === 'viska') {
       var R = RUNDOR[G.lvl];
@@ -499,15 +545,15 @@
         }
       }
     } else if (G.fas === 'ratt') {
-      if (!G.saKlar && G.fasT > 1.1) { G.saKlar = true; say(T.kottenSa); }
-      if (!G.saKlar2 && G.fasT > 2.0) {
+      if (!G.saKlar && G.fasT > 1.15) { G.saKlar = true; say(T.kottenSa); }
+      if (!G.saKlar2 && G.fasT > 2.35) {
         G.saKlar2 = true;
         say(RUNDOR[G.lvl].sa);
         G.kort.forEach(function (ck3, idx) {
           if (ck3.id !== RUNDOR[G.lvl].orig[idx]) { ck3.till = RUNDOR[G.lvl].orig[idx]; ck3.bytt = false; ck3.flipT = 0; }
         });
       }
-      if (G.fasT > 4.6) { G.saKlar2 = false; nastaRunda(); }
+      if (G.fasT > 4.9) { G.saKlar2 = false; nastaRunda(); }
     } else if (G.fas === 'fest') {
       if (Math.random() < dt * 1.6 && G.partiklar.length < 110) G.partiklar.push(nyPartikel());
     }
