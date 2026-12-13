@@ -153,7 +153,7 @@
       sa: 'Hatten, klockan, musen och bollen.', saNy: 'Hatten, dockan, musen och bollen.' }
   ];
 
-  var KEDJA = ['kotten', 'hare', 'rav', 'uggla', 'mus'];
+  var KEDJA = ['kotten', 'hare', 'rav', 'uggla', 'igelkott'];
 
   var G = {
     fas: 'intro', tid: 0, fasT: 0, lvl: 0, stj: 0, forsok: 0,
@@ -168,7 +168,7 @@
     L.land = land;
     var n = Math.max(1, G.kort.length || 3);
     L.topBar = Math.max(66, H * (land ? 0.13 : 0.11));
-    L.hs = Math.min(W / (5 * 1.78), H * (land ? 0.155 : 0.135));
+    L.hs = Math.min(W / (5 * (land ? 1.78 : 1.3)), H * (land ? 0.155 : 0.135));
     L.kedjeBas = H * (land ? 0.415 : 0.355);
     L.kedjeN = Math.min(5, G.kort.length ? RUNDOR[G.lvl].visk + 1 : 3);
     L.cs = Math.min((W * 0.88) / n - 14, H * (land ? 0.30 : 0.28), W * 0.26);
@@ -293,18 +293,46 @@
         ctx.lineTo(x + Math.cos(a) * 26 * u, y + 2 * u + Math.sin(a) * 26 * u); ctx.stroke();
       });
     } else if (id === 'docka') {
-      tri([x - 27 * u, y + 34 * u], [x + 27 * u, y + 34 * u], [x, y - 12 * u], '#6f8fc9');
-      rr(x - 27 * u, y + 28 * u, 54 * u, 8 * u, 3 * u, '#5d7bb3');
-      ell(x - 24 * u, y + 8 * u, 5 * u, 13 * u, '#f0c9a0');
-      ell(x + 24 * u, y + 8 * u, 5 * u, 13 * u, '#f0c9a0');
-      ell(x, y - 22 * u, 21 * u, 21 * u, '#f6d3ae');
-      ctx.beginPath(); ctx.arc(x, y - 24 * u, 22 * u, Math.PI * 1.05, Math.PI * 1.95); ctx.fillStyle = '#8a5a2e'; ctx.fill();
-      ell(x - 7 * u, y - 20 * u, 2.6 * u, 3.4 * u, '#3d3529');
-      ell(x + 7 * u, y - 20 * u, 2.6 * u, 3.4 * u, '#3d3529');
-      ctx.strokeStyle = '#c9646f'; ctx.lineWidth = 2 * u;
-      ctx.beginPath(); ctx.arc(x, y - 13 * u, 5 * u, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
-      ell(x - 14 * u, y - 30 * u, 4 * u, 2.6 * u, '#ef9a9a');
-      ell(x + 14 * u, y - 30 * u, 4 * u, 2.6 * u, '#ef9a9a');
+      /* en trasdocka som sitter: knappögon, garnhår med tofsar, sydda leder och randiga strumpor –
+         så att den läses som en leksak och inte som ett barn */
+      var ben = function (k) {   /* benen rakt ut åt sidorna, som en docka som sitter */
+        ctx.save(); ctx.translate(x + k * 10 * u, y + 20 * u); ctx.rotate(-k * 0.75);
+        rr(-5.5 * u, 0, 11 * u, 20 * u, 5 * u, '#fffaf0');
+        for (var r = 0; r < 3; r++) rr(-5.5 * u, 3 * u + r * 6 * u, 11 * u, 3 * u, 1.5 * u, '#d9534f');
+        ell(0, 21 * u, 7 * u, 5 * u, '#5b3a24');
+        ctx.restore();
+      };
+      ben(-1); ben(1);
+      var arm = function (k) {
+        ctx.save(); ctx.translate(x + k * 11 * u, y - 3 * u); ctx.rotate(-k * 0.9);
+        ell(0, 10 * u, 5 * u, 12 * u, '#f6d3ae'); ctx.restore();
+      };
+      arm(-1); arm(1);
+      ctx.beginPath(); ctx.moveTo(x - 12 * u, y - 6 * u); ctx.lineTo(x + 12 * u, y - 6 * u);
+      ctx.lineTo(x + 24 * u, y + 24 * u); ctx.lineTo(x - 24 * u, y + 24 * u); ctx.closePath();
+      ctx.fillStyle = '#e88aa8'; ctx.fill();
+      [[-10, 6], [8, 2], [-2, 16], [13, 17], [-15, 18]].forEach(function (p) { ell(x + p[0] * u, y + p[1] * u, 2.2 * u, 2.2 * u, '#fff4f8'); });
+      ell(x - 25 * u, y - 30 * u, 7 * u, 7 * u, '#d9773a');
+      ell(x + 25 * u, y - 30 * u, 7 * u, 7 * u, '#d9773a');
+      tri([x - 22 * u, y - 36 * u], [x - 14 * u, y - 31 * u], [x - 22 * u, y - 26 * u], '#5aa0d8');
+      tri([x + 22 * u, y - 36 * u], [x + 14 * u, y - 31 * u], [x + 22 * u, y - 26 * u], '#5aa0d8');
+      ell(x, y - 24 * u, 18 * u, 18 * u, '#f6d3ae');
+      for (var h = 0; h < 7; h++) {
+        var a = Math.PI * (1.05 + h * 0.15);
+        ell(x + Math.cos(a) * 16 * u, y - 26 * u + Math.sin(a) * 15 * u, 6 * u, 6 * u, '#e0843f');
+      }
+      [-7, 7].forEach(function (k) {
+        ell(x + k * u, y - 23 * u, 3.6 * u, 3.6 * u, '#2f2a24');
+        ell(x + k * u - 1.2 * u, y - 23.6 * u, 0.8 * u, 0.8 * u, '#8a8078');
+        ell(x + k * u + 1.2 * u, y - 22.4 * u, 0.8 * u, 0.8 * u, '#8a8078');
+      });
+      ell(x - 12 * u, y - 16 * u, 3.4 * u, 2.4 * u, '#ef9a9a');
+      ell(x + 12 * u, y - 16 * u, 3.4 * u, 2.4 * u, '#ef9a9a');
+      ctx.strokeStyle = '#b5524f'; ctx.lineWidth = 1.6 * u; ctx.setLineDash([2.2 * u, 2 * u]);
+      ctx.beginPath(); ctx.arc(x, y - 18 * u, 6 * u, 0.2 * Math.PI, 0.8 * Math.PI); ctx.stroke();
+      ctx.strokeStyle = '#a07850'; ctx.lineWidth = 1.2 * u;
+      ctx.beginPath(); ctx.moveTo(x - 10 * u, y - 5 * u); ctx.lineTo(x + 10 * u, y - 5 * u); ctx.stroke();
+      ctx.setLineDash([]);
     }
     ctx.restore();
   }
@@ -360,23 +388,27 @@
     ell(x + 9 * u, bas - 52 * u, 1.8 * u, 1.9 * u, '#fff');
     tri([x - 4 * u, bas - 40 * u], [x + 4 * u, bas - 40 * u], [x, bas - 32 * u], '#e0a13c');
   }
-  function drawMus(x, bas, s) {
+  /* sista vännen är en igelkott – musen finns redan bland sakerna på korten */
+  function drawIgelkott(x, bas, s) {
     var u = s / 100;
-    ell(x, bas - 4 * u, 16 * u, 4.4 * u, 'rgba(80,60,30,0.16)');
-    ctx.strokeStyle = '#b9a3a0'; ctx.lineWidth = 3.2 * u;
-    ctx.beginPath(); ctx.moveTo(x + 12 * u, bas - 10 * u); ctx.bezierCurveTo(x + 34 * u, bas - 2 * u, x + 26 * u, bas - 34 * u, x + 14 * u, bas - 30 * u); ctx.stroke();
-    ell(x, bas - 28 * u, 22 * u, 25 * u, '#bdb6ae');
-    ell(x - 15 * u, bas - 52 * u, 13 * u, 13 * u, '#bdb6ae');
-    ell(x + 15 * u, bas - 52 * u, 13 * u, 13 * u, '#bdb6ae');
-    ell(x - 15 * u, bas - 52 * u, 7 * u, 7 * u, '#e3b3ad');
-    ell(x + 15 * u, bas - 52 * u, 7 * u, 7 * u, '#e3b3ad');
-    ell(x - 6.5 * u, bas - 32 * u, 3 * u, 3.6 * u, '#2f2a24');
-    ell(x + 6.5 * u, bas - 32 * u, 3 * u, 3.6 * u, '#2f2a24');
-    ell(x, bas - 24 * u, 3.4 * u, 2.8 * u, '#d98f96');
-    ctx.strokeStyle = '#8d8680'; ctx.lineWidth = 1.3 * u;
-    [-1, 1].forEach(function (k) {
-      ctx.beginPath(); ctx.moveTo(x + k * 4 * u, bas - 23 * u); ctx.lineTo(x + k * 20 * u, bas - 27 * u); ctx.stroke();
-    });
+    ell(x, bas - 4 * u, 24 * u, 5 * u, 'rgba(80,60,30,0.16)');
+    ctx.beginPath();
+    for (var i = 0; i <= 14; i++) {
+      var a = Math.PI * (1.0 + i / 14), rad = i % 2 ? 26 * u : 36 * u;
+      var px = x + Math.cos(a) * rad * 1.05, py = bas - 26 * u + Math.sin(a) * rad;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.lineTo(x + 30 * u, bas - 8 * u); ctx.lineTo(x - 30 * u, bas - 8 * u); ctx.closePath();
+    ctx.fillStyle = '#7a5a3a'; ctx.fill();
+    ell(x, bas - 22 * u, 28 * u, 18 * u, '#8d6a45');
+    ell(x - 12 * u, bas - 6 * u, 7 * u, 4 * u, '#5b4028');
+    ell(x + 12 * u, bas - 6 * u, 7 * u, 4 * u, '#5b4028');
+    ell(x, bas - 24 * u, 17 * u, 16 * u, '#ecd3a8');
+    ell(x - 14 * u, bas - 38 * u, 5 * u, 5 * u, '#ecd3a8');
+    ell(x + 14 * u, bas - 38 * u, 5 * u, 5 * u, '#ecd3a8');
+    ell(x, bas - 18 * u, 8 * u, 6 * u, '#f3e0bf');
+    ogon(x, bas - 28 * u, 3.6 * u);
+    ell(x, bas - 18 * u, 3.6 * u, 3 * u, '#2f2a24');
   }
 
   /* Kottens humör (kotten/<humör>.svg) efter vad som händer i spelet */
@@ -399,7 +431,7 @@
     } else if (id === 'hare') drawHare(x, bas, s);
     else if (id === 'rav') drawRav(x, bas, s);
     else if (id === 'uggla') drawUggla(x, bas, s);
-    else if (id === 'mus') drawMus(x, bas, s);
+    else if (id === 'igelkott') drawIgelkott(x, bas, s);
   }
 
   /* ---------------- rundor ---------------- */
@@ -608,6 +640,16 @@
       ell(x, y, r * 1.5, r * 0.72, 'rgba(255,255,255,0.62)');
       ell(x + r * 0.8, y + r * 0.16, r * 1.05, r * 0.62, 'rgba(255,255,255,0.62)');
     });
+    /* en kulle längre bort som vännerna står på (de står högre upp än ängen framför) */
+    if (G.fas !== 'intro' && G.fas !== 'fest' && L.kedjeBas) {
+      var ky = L.kedjeBas - L.hs * 0.10;
+      ctx.beginPath();
+      ctx.moveTo(0, ky + L.hs * 0.12);
+      ctx.quadraticCurveTo(W * 0.25, ky - L.hs * 0.12, W * 0.5, ky);
+      ctx.quadraticCurveTo(W * 0.75, ky + L.hs * 0.10, W, ky - L.hs * 0.06);
+      ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath();
+      ctx.fillStyle = F.grasL; ctx.fill();
+    }
     /* äng */
     ctx.fillStyle = F.gras; ctx.fillRect(0, H * 0.70, W, H * 0.30);
     ctx.beginPath();
@@ -650,7 +692,7 @@
     var n = RUNDOR.length;
     var r = L.stjR;
     for (var i = 0; i < n; i++) {
-      var x = L.stjX - i * (r * 2.5);
+      var x = L.stjX - (n - 1 - i) * (r * 2.5);   /* den första stjärnan till vänster */
       stjarna(x, L.stjY, r, i < G.stj);
     }
   }
@@ -788,7 +830,7 @@
       if (G.fas === 'visa') txt = 'Lyssna!';
       else if (G.fas === 'viska') txt = 'Viskar…';
       else if (G.fas === 'gissa') txt = T.fraga;
-      else if (G.fas === 'ratt') txt = 'Rätt!';
+      else if (G.fas === 'ratt') txt = G.saKlar ? T.kottenSa : 'Rätt!';
       drawPill(txt, L.pillY, 1, L.fs);
     }
     drawPartiklar();

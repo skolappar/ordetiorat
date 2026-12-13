@@ -1,5 +1,5 @@
 /* Offline-cache för Ordet i örat — bumpa CACHE när något i listan ändras. */
-var CACHE = 'kotten-ordetiorat-v3';
+var CACHE = 'kotten-ordetiorat-v4';
 var ASSETS = [
   './',
   'index.html',
