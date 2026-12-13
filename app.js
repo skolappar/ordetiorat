@@ -79,11 +79,18 @@
 
   /* ---------------- röst ---------------- */
   var texten = '', textTid = 9;
+  /* Bara det barnet just gjorde får avbryta en replik (iTryck); allt annat – nästa
+     led i viskningen, frågan, vad Kotten sa – väntar i kö tills repliken är klar. */
+  var iTryck = false;
   function say(t) {
     texten = t; textTid = 0;
     if (window.__tyst) return false;   /* ljudet av: texten syns ändå */
-    if (window.__rost && window.__rost(t)) return true; // röst från Shipholm
+    if (iTryck && window.__rost) return window.__rost(t);   // röst från Shipholm
+    if (window.__rostEfter) return window.__rostEfter(t);
     return false;
+  }
+  function somTryck(fn) {
+    return function (e) { iTryck = true; try { fn(e); } finally { iTryck = false; } };
   }
 
   /* ---------------- Skolappars kodsnutt (klassläget) ---------------- */
@@ -115,15 +122,12 @@
   var T = {
     intro: 'Ordet i örat',
     borja: 'Kotten viskar till sina vänner.',
-    lyssna: 'Lyssna noga!',
     fraga: 'Vilken sak är ny?',
     ratt: 'Ja! Den var ny!',
     fel: 'Nej, den var med från början.',
     hint: 'Titta, den här är ny.',
     kottenSa: 'Så sa Kotten:',
-    svarare: 'Nu blir det längre.',
-    fest: 'Fest! Alla hittade!',
-    igen: 'En gång till!'
+    fest: 'Fest! Alla hittade!'
   };
 
   /* ---------------- sakerna ---------------- */
@@ -375,9 +379,22 @@
     });
   }
 
+  /* Kottens humör (kotten/<humör>.svg) efter vad som händer i spelet */
+  function kottenHumor() {
+    switch (G.fas) {
+      case 'intro': return 'hej';
+      case 'visa': return 'hej';          /* Kotten säger ramsan */
+      case 'viska': return 'vantar';
+      case 'gissa': return G.forsok > 0 ? 'forsok' : 'granskar';
+      case 'ratt': return 'godkand';
+      case 'fest': return 'jublar';
+      default: return 'vantar';
+    }
+  }
+
   function drawDjur(id, x, bas, s) {
     if (id === 'kotten') {
-      if (window.KOTTEN) KOTTEN.drawAtFeet(ctx, x, bas, s * 0.92, { wave: G.glad });
+      if (window.KOTTEN) KOTTEN.drawAtFeet(ctx, x, bas, s, { humor: kottenHumor() });
       else ell(x, bas - s * 0.4, s * 0.3, s * 0.4, '#9c6434');
     } else if (id === 'hare') drawHare(x, bas, s);
     else if (id === 'rav') drawRav(x, bas, s);
@@ -416,10 +433,11 @@
     G.lvl++;
     if (G.lvl >= RUNDOR.length) {
       G.fas = 'fest'; G.fasT = 0; G.festT = 0;
-      G.stj = RUNDOR.length;
+      G.stj = G.direkt || 0;
       /* resultatet: andelen rundor där den nya saken hittades på första trycket */
       sk('round_done', Math.round(100 * (G.direkt || 0) / RUNDOR.length));
       ljudFest(); say(T.fest);
+      visaSlut();
       for (var i = 0; i < 70; i++) G.partiklar.push(nyPartikel());
       return;
     }
@@ -449,7 +467,8 @@
     if (G.fas !== 'gissa') return;
     if (i === G.nyIdx) {
       if (G.forsok === 0) G.direkt = (G.direkt || 0) + 1;
-      G.fas = 'ratt'; G.fasT = 0; G.stj = Math.max(G.stj, G.lvl + 1);
+      G.fas = 'ratt'; G.fasT = 0;
+      G.stj = G.direkt || 0;   /* en stjärna för varje runda där den nya saken hittades på första trycket */
       ljudRatt(); say(T.ratt);
       G.glad = 1;
       for (var k = 0; k < 14; k++) {
@@ -470,11 +489,8 @@
   }
 
   function tryck(px, py) {
-    if (G.fas === 'intro') { starta(); return true; }
-    if (G.fas === 'fest') {
-      if (G.fasT > 0.8) { G.partiklar = []; starta(); }
-      return true;
-    }
+    if (G.fas === 'intro') return false;   /* startskärmen (HTML) har knappen Spela */
+    if (G.fas === 'fest') return true;      /* resultatet (HTML) har Spela igen och Tillbaka */
     if (G.fas === 'gissa') {
       var i = kortHit(px, py);
       if (i >= 0) { tryckKort(i); return true; }
@@ -489,12 +505,33 @@
     var r = c.getBoundingClientRect();
     return { x: (e.clientX - r.left), y: (e.clientY - r.top) };
   }
-  c.addEventListener('pointerdown', function (e) {
+  c.addEventListener('pointerdown', somTryck(function (e) {
     e.preventDefault();
     ac();
     var p = pointerPos(e);
     tryck(p.x, p.y);
-  }, { passive: false });
+  }), { passive: false });
+
+  /* ---------------- startskärm och resultat (HTML över canvas) ---------------- */
+  var startEl = document.getElementById('start'), slutEl = document.getElementById('slut');
+  function visaStart() {
+    if (window.__rostStopp) window.__rostStopp();
+    G.fas = 'intro'; G.partiklar = []; G.stj = 0;
+    if (slutEl) slutEl.hidden = true;
+    if (startEl) startEl.hidden = false;
+  }
+  function visaSlut() {
+    if (!slutEl) return;
+    var n = RUNDOR.length, d = G.direkt || 0, t = '';
+    for (var i = 0; i < n; i++) t += i < d ? '★' : '☆';
+    document.getElementById('slutStjarnor').textContent = t;
+    document.getElementById('slutRad').textContent = d + ' av ' + n + ' rätt på första trycket';
+    setTimeout(function () { if (G.fas === 'fest') slutEl.hidden = false; }, 900);
+  }
+  function knapp(id, fn) { var b = document.getElementById(id); if (b) b.addEventListener('click', somTryck(fn)); }
+  knapp('spela', function () { ac(); if (startEl) startEl.hidden = true; starta(); });
+  knapp('igen', function () { ac(); if (slutEl) slutEl.hidden = true; G.partiklar = []; starta(); });
+  knapp('tillbaka', visaStart);
   c.addEventListener('touchstart', function (e) { e.preventDefault(); }, { passive: false });
 
   /* ---------------- uppdatera ---------------- */
@@ -714,52 +751,15 @@
   }
 
   function drawIntro() {
-    ctx.save();
-    ctx.globalAlpha = 0.9;
-    var r = Math.min(W, H) * (H < 460 ? 0.075 : 0.085);
-    var cy = H * (H < 460 ? 0.60 : 0.63);
-    var pulse = 1 + 0.05 * Math.sin(G.tid * 3);
-    ell(W / 2, cy, r * pulse, r * pulse, 'rgba(255,250,240,0.92)');
-    ctx.strokeStyle = F.guldK; ctx.lineWidth = 5;
-    ctx.beginPath(); ctx.ellipse(W / 2, cy, r * pulse, r * pulse, 0, 0, Math.PI * 2); ctx.stroke();
-    tri([W / 2 - r * 0.26, cy - r * 0.36], [W / 2 - r * 0.26, cy + r * 0.36], [W / 2 + r * 0.38, cy], '#6f8f4f');
-    ctx.restore();
+    /* titel och Spela finns i HTML (#start); här står bara Kotten och haren */
     var ds = Math.min(W, H) * (H < 460 ? 0.30 : 0.26);
     drawDjur('kotten', W * 0.13, H * 0.94, ds);
     drawDjur('hare', W * 0.87, H * 0.94, ds * 0.85);
-    ctx.save();
-    ctx.font = '800 ' + Math.min(W * 0.075, H * 0.115, 64) + 'px ui-rounded, "Trebuchet MS", system-ui, sans-serif';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    var ty = H * (H < 460 ? 0.28 : 0.30);
-    ctx.fillStyle = 'rgba(90,65,35,0.16)';
-    ctx.fillText(T.intro, W / 2 + 2, ty + 3);
-    ctx.fillStyle = '#6a4a26';
-    ctx.fillText(T.intro, W / 2, ty);
-    ctx.font = '600 ' + Math.min(W * 0.030, H * 0.040, 22) + 'px ui-rounded, "Trebuchet MS", system-ui, sans-serif';
-    ctx.fillStyle = F.inkL;
-    ctx.fillText('Tryck för att lyssna', W / 2, H * (H < 460 ? 0.42 : 0.44));
-    ctx.restore();
   }
 
   function drawFest() {
-    ctx.save();
-    ctx.fillStyle = 'rgba(255,250,240,0.55)';
-    ctx.fillRect(0, 0, W, H);
-    ctx.restore();
-    var fs = Math.min(W * 0.062, H * 0.075, 54);
-    ctx.save();
-    ctx.font = '800 ' + fs + 'px ui-rounded, "Trebuchet MS", system-ui, sans-serif';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#6a4a26';
-    ctx.fillText(T.fest, W / 2, H * 0.34);
-    ctx.font = '600 ' + Math.min(W * 0.032, H * 0.038, 24) + 'px ui-rounded, "Trebuchet MS", system-ui, sans-serif';
-    ctx.fillStyle = F.inkL;
-    ctx.fillText('Tryck för en gång till', W / 2, H * 0.45);
-    ctx.restore();
-    for (var i = 0; i < RUNDOR.length; i++) {
-      stjarna(W / 2 + (i - (RUNDOR.length - 1) / 2) * L.stjR * 3.1, H * 0.56, L.stjR * 1.35, true);
-    }
-    if (window.KOTTEN) KOTTEN.drawAtFeet(ctx, W / 2, H * 0.84, Math.min(W, H) * 0.20, { wave: 1 });
+    /* rubrik, stjärnor och knappar finns i HTML (#slut) */
+    if (window.KOTTEN) KOTTEN.drawAtFeet(ctx, W / 2, H * 0.92, Math.min(W, H) * 0.22, { humor: 'jublar' });
   }
 
   function drawPartiklar() {
@@ -779,7 +779,6 @@
     if (G.fas === 'intro') {
       drawIntro();
     } else if (G.fas === 'fest') {
-      drawStjarnor();
       drawFest();
     } else {
       drawKedja();
@@ -836,7 +835,7 @@
     kortPos: function (i) { return { x: kortX(i), y: L.kortY, r: L.cs * 0.55 }; },
     tap: function (x, y) { return tryck(x, y); },
     tapKort: function (i) { tryckKort(i); return G.fas; },
-    start: function () { starta(); },
+    start: function () { if (startEl) startEl.hidden = true; starta(); },
     hoppa: function (t) { G.fasT += t; uppdatera(0.001); return G.fas; },
     ratt: function () { return G.nyIdx; }
   };

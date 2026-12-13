@@ -1,11 +1,19 @@
 /* Offline-cache för Ordet i örat — bumpa CACHE när något i listan ändras. */
-var CACHE = 'kotten-ordetiorat-v2';
+var CACHE = 'kotten-ordetiorat-v3';
 var ASSETS = [
   './',
   'index.html',
   'larare.html',
   'app.js',
-  'kotten.js',
+  'kotten-figur.js',
+  'kotten/hej.svg',
+  'kotten/vantar.svg',
+  'kotten/granskar.svg',
+  'kotten/godkand.svg',
+  'kotten/jublar.svg',
+  'kotten/gillar.svg',
+  'kotten/forsok.svg',
+  'kotten/sover.svg',
   'sma-ljud.js',
   'manifest.webmanifest',
   'icon-180.png',
